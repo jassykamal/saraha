@@ -2,7 +2,7 @@
 #define SARAHA_H
 
 #include <string>
-#include <map>
+#include <vector>
 #include "User.h"
 using namespace std;
 
@@ -13,12 +13,13 @@ public:
     void run();   // loads the data and shows the main menu
 
 private:
-    map<int, User> users;   // key = user ID
-    int nextUserID;
+    // IDs are 1, 2, 3, ... with no gaps, so user ID x is at index x - 1
+    vector<User> users;
     int nextMessageID;
 
     // helpers
     bool userExists(int id) const;
+    User &getUser(int id);
     bool usernameExists(const string &username) const;
 
     // main menu
@@ -28,6 +29,7 @@ private:
     // user menu (user = the one who is logged in)
     void userMenu(User &user);
     void addContact(User &user);
+    void deleteContact(User &user);
     void sendMessage(User &user);
     void undoMessage(User &user);
     void searchContact(const User &user);
@@ -35,8 +37,9 @@ private:
     void viewReceived(const User &user);
     void addToFavorites(User &user);
     void removeFromFavorites(User &user);
+    void changePassword(User &user);
 
-    // files
+    // files (in SarahaFiles.cpp)
     void loadData();
     void loadUsers();
     void loadContacts();

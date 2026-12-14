@@ -9,12 +9,6 @@ void printReceived(const Message &m)
          << ": " << m.text << endl;
 }
 
-// empty user (needed by the map)
-User::User()
-{
-    id = 0;
-}
-
 User::User(int theID, const string &theUsername, const string &thePassword)
 {
     id = theID;
@@ -40,6 +34,11 @@ string User::getPassword() const
 bool User::checkPassword(const string &enteredPassword) const
 {
     return password == enteredPassword;
+}
+
+void User::setPassword(const string &newPassword)
+{
+    password = newPassword;
 }
 
 // ==================== contacts (sorted vector) ====================
@@ -84,6 +83,18 @@ void User::addContact(int contactID)
         j--;
     }
     contacts[j + 1] = contactID;
+}
+
+// finds the contact with binary search, then erases it
+// (erase shifts the next ones to the left, so the vector stays sorted)
+void User::removeContact(int contactID)
+{
+    int index = searchContact(contactID);
+
+    if (index != -1)
+    {
+        contacts.erase(contacts.begin() + index);
+    }
 }
 
 const vector<int> &User::getContacts() const
@@ -173,6 +184,11 @@ void User::removeReceived(int messageID)
 bool User::hasReceivedMessages() const
 {
     return !received.empty();
+}
+
+int User::countReceived() const
+{
+    return received.size();
 }
 
 void User::viewAllReceived() const
