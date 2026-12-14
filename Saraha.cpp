@@ -1,88 +1,14 @@
 #include <iostream>
-#include <fstream>
-#include <cstdlib>
-#include <cctype>
 #include "Saraha.h"
+#include "Input.h"
 using namespace std;
 
-const string USERS_FILE = "users.txt";
-const string CONTACTS_FILE = "contacts.txt";
-const string MESSAGES_FILE = "messages.txt";
-const string FAVORITES_FILE = "favorites.txt";
-
-// ==================== reading input ====================
-
-// returns true if the string is empty or has only spaces
-bool isBlank(const string &s)
-{
-    int n = s.size();
-
-    for (int i = 0; i < n; i++)
-    {
-        if (!isspace((unsigned char)s[i]))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-// the input was closed (Ctrl+Z): stop, everything is already saved
-void stopIfInputEnded()
-{
-    if (cin.eof())
-    {
-        cout << endl << "Input ended. Goodbye!" << endl;
-        exit(0);
-    }
-}
-
-// reads a whole line (the text can contain spaces)
-string readLine(const string &prompt)
-{
-    string line;
-    cout << prompt;
-
-    if (!getline(cin, line))
-    {
-        stopIfInputEnded();
-    }
-    return line;
-}
-
-// reads an int, and asks again until the user enters a valid number
-int readInt(const string &prompt)
-{
-    int value;
-    string rest;
-
-    while (true)
-    {
-        cout << prompt;
-
-        if (cin >> value)
-        {
-            getline(cin, rest);      // remove the rest of the line
-            if (isBlank(rest))       // "12abc" is not a valid number
-            {
-                return value;
-            }
-        }
-        else
-        {
-            stopIfInputEnded();
-            cin.clear();             // fix cin after the bad input
-            getline(cin, rest);      // throw the bad input away
-        }
-        cout << "Invalid input, please enter a number." << endl;
-    }
-}
+// the menus of the Saraha class (the files are in SarahaFiles.cpp)
 
 // ==================== main menu ====================
 
 Saraha::Saraha()
 {
-    nextUserID = 1;
     nextMessageID = 1;
 }
 
@@ -118,20 +44,26 @@ void Saraha::run()
     }
 }
 
-// searching the map (balanced binary search tree) is O(log n)
+// the IDs are 1 to users.size(), so checking the range is enough: O(1)
 bool Saraha::userExists(int id) const
 {
-    return users.find(id) != users.end();
+    return id >= 1 && id <= (int)users.size();
 }
 
-// the map is ordered by ID, not by username, so this is a sequential search
+// user ID x is at index x - 1 (check userExists() before calling it)
+User &Saraha::getUser(int id)
+{
+    return users[id - 1];
+}
+
+// the vector is ordered by ID, not by username, so this is a sequential search
 bool Saraha::usernameExists(const string &username) const
 {
-    map<int, User>::const_iterator it;
+    int n = users.size();
 
-    for (it = users.begin(); it != users.end(); it++)
+    for (int i = 0; i < n; i++)
     {
-        if (it->second.getUsername() == username)
+        if (users[i].getUsername() == username)
         {
             return true;
         }
@@ -167,9 +99,8 @@ void Saraha::registerUser()
         return;
     }
 
-    int id = nextUserID;
-    nextUserID++;
-    users[id] = User(id, username, password);
+    int id = users.size() + 1;       // the next free ID
+    users.push_back(User(id, username, password));
     saveUsers();
 
     cout << "Registered successfully. Your ID is " << id
@@ -188,14 +119,14 @@ void Saraha::login()
 
     string password = readLine("Password: ");
 
-    if (!users[id].checkPassword(password))
+    if (!getUser(id).checkPassword(password))
     {
         cout << "Wrong password." << endl;
         return;
     }
 
-    cout << "Welcome " << users[id].getUsername() << "!" << endl;
-    userMenu(users[id]);
+    cout << "Welcome " << getUser(id).getUsername() << "!" << endl;
+    userMenu(getUser(id));
 }
 
 // ==================== user menu ====================
@@ -206,6 +137,7 @@ void Saraha::userMenu(User &user)
     {
         cout << endl << "===== " << user.getUsername()
              << " (ID " << user.getID() << ") =====" << endl;
+        cout << "You have " << user.countReceived() << " received message(s)." << endl;
         cout << " 1) Add a contact" << endl;
         cout << " 2) Send a message" << endl;
         cout << " 3) Undo the last sent message" << endl;
@@ -216,7 +148,9 @@ void Saraha::userMenu(User &user)
         cout << " 8) Put a message in favorites" << endl;
         cout << " 9) Remove the oldest message from favorites" << endl;
         cout << "10) View favorite messages" << endl;
-        cout << "11) Logout" << endl;
+        cout << "11) Delete a contact" << endl;
+        cout << "12) Change password" << endl;
+        cout << "13) Logout" << endl;
         int choice = readInt("Enter your choice: ");
         cout << endl;
 
@@ -262,6 +196,14 @@ void Saraha::userMenu(User &user)
         }
         else if (choice == 11)
         {
+            deleteContact(user);
+        }
+        else if (choice == 12)
+        {
+            changePassword(user);
+        }
+        else if (choice == 13)
+        {
             cout << "Logged out." << endl;
             break;
         }
@@ -296,6 +238,22 @@ void Saraha::addContact(User &user)
     }
 }
 
+// the old messages with this contact are kept
+void Saraha::deleteContact(User &user)
+{
+    int contactID = readInt("ID of the contact to delete: ");
+
+    if (user.searchContact(contactID) == -1)
+    {
+        cout << "NOT FOUND" << endl;
+        return;
+    }
+
+    user.removeContact(contactID);
+    saveContacts();
+    cout << "User ID " << contactID << " removed from your contacts." << endl;
+}
+
 void Saraha::sendMessage(User &user)
 {
     int receiverID = readInt("ID of the receiver: ");
@@ -323,7 +281,7 @@ void Saraha::sendMessage(User &user)
 
     // the sender and the receiver each have a copy of the message
     user.addSent(m);
-    users[receiverID].addReceived(m);
+    getUser(receiverID).addReceived(m);
     saveMessages();
 
     cout << "Message #" << m.messageID << " sent." << endl;
@@ -339,8 +297,8 @@ void Saraha::undoMessage(User &user)
 
     // remove it from the sender, then from the receiver
     Message m = user.undoLastSent();
-    users[m.receiverID].removeReceived(m.messageID);
-    users[m.receiverID].removeFavorite(m.messageID);
+    getUser(m.receiverID).removeReceived(m.messageID);
+    getUser(m.receiverID).removeFavorite(m.messageID);
     saveMessages();
     saveFavorites();
 
@@ -375,7 +333,7 @@ void Saraha::viewContacts(const User &user)
         return;
     }
 
-    const vector<int> &contacts = users[id].getContacts();
+    const vector<int> &contacts = getUser(id).getContacts();
     int n = contacts.size();
 
     if (n == 0)
@@ -399,11 +357,15 @@ void Saraha::viewReceived(const User &user)
         return;
     }
 
-    int senderID = readInt("ID of the sender (0 = all senders): ");
+    int senderID = readInt("ID of the contact (0 = all senders): ");
 
     if (senderID == 0)
     {
         user.viewAllReceived();
+    }
+    else if (user.searchContact(senderID) == -1)
+    {
+        cout << "NOT FOUND: user ID " << senderID << " is not in your contacts." << endl;
     }
     else
     {
@@ -453,184 +415,25 @@ void Saraha::removeFromFavorites(User &user)
          << m.text << endl;
 }
 
-// ==================== loading the files ====================
-
-// if a file does not exist, its while loop does not run (start empty)
-// the order is important: the messages need the users,
-// and the favorites need the messages
-void Saraha::loadData()
+void Saraha::changePassword(User &user)
 {
-    loadUsers();
-    loadContacts();
-    loadMessages();
-    loadFavorites();
-}
+    string oldPassword = readLine("Current password: ");
 
-// each line: id|username|password
-void Saraha::loadUsers()
-{
-    ifstream inFile(USERS_FILE);
-    int id;
-    char separator;
-    string username, password;
-
-    while (inFile >> id >> separator)
+    if (!user.checkPassword(oldPassword))
     {
-        getline(inFile, username, '|');
-        getline(inFile, password);
-        users[id] = User(id, username, password);
-
-        // the next new ID must be larger than all the used IDs
-        if (id >= nextUserID)
-        {
-            nextUserID = id + 1;
-        }
-    }
-}
-
-// each line: userID contactID
-void Saraha::loadContacts()
-{
-    ifstream inFile(CONTACTS_FILE);
-    int userID, contactID;
-
-    while (inFile >> userID >> contactID)
-    {
-        if (userExists(userID) && userExists(contactID))
-        {
-            users[userID].addContact(contactID);
-        }
-    }
-}
-
-// each line: messageID|senderID|receiverID|text
-// the file is ordered from oldest to newest, so pushing in the same order
-// puts the latest message on the top of the stack again
-void Saraha::loadMessages()
-{
-    ifstream inFile(MESSAGES_FILE);
-    Message m;
-    char separator;
-
-    while (inFile >> m.messageID >> separator >> m.senderID >> separator
-                  >> m.receiverID >> separator)
-    {
-        getline(inFile, m.text);
-
-        if (userExists(m.senderID) && userExists(m.receiverID))
-        {
-            users[m.senderID].addSent(m);
-            users[m.receiverID].addReceived(m);
-        }
-
-        if (m.messageID >= nextMessageID)
-        {
-            nextMessageID = m.messageID + 1;
-        }
-    }
-}
-
-// each line: userID messageID (from oldest to newest favorite of each user)
-void Saraha::loadFavorites()
-{
-    ifstream inFile(FAVORITES_FILE);
-    int userID, messageID;
-
-    while (inFile >> userID >> messageID)
-    {
-        if (userExists(userID))
-        {
-            users[userID].addFavorite(messageID);
-        }
-    }
-}
-
-// ==================== saving the files ====================
-
-// prints an error if the file could not be opened for writing
-void checkFile(const ofstream &outFile, const string &fileName)
-{
-    if (!outFile)
-    {
-        cout << "Error: could not save " << fileName << endl;
-    }
-}
-
-void Saraha::saveUsers() const
-{
-    ofstream outFile(USERS_FILE);
-    checkFile(outFile, USERS_FILE);
-    map<int, User>::const_iterator it;
-
-    for (it = users.begin(); it != users.end(); it++)
-    {
-        outFile << it->first << "|" << it->second.getUsername() << "|"
-                << it->second.getPassword() << endl;
-    }
-}
-
-void Saraha::saveContacts() const
-{
-    ofstream outFile(CONTACTS_FILE);
-    checkFile(outFile, CONTACTS_FILE);
-    map<int, User>::const_iterator it;
-
-    for (it = users.begin(); it != users.end(); it++)
-    {
-        const vector<int> &contacts = it->second.getContacts();
-        int n = contacts.size();
-
-        for (int i = 0; i < n; i++)
-        {
-            outFile << it->first << " " << contacts[i] << endl;
-        }
-    }
-}
-
-// message IDs increase with time, so a map with the message ID as a key
-// puts the messages of all users in order from oldest to newest
-void Saraha::saveMessages() const
-{
-    map<int, Message> allMessages;
-    map<int, User>::const_iterator it;
-
-    // every message is in the sent stack of exactly one user
-    for (it = users.begin(); it != users.end(); it++)
-    {
-        stack<Message> temp = it->second.getSent();
-        while (!temp.empty())
-        {
-            allMessages[temp.top().messageID] = temp.top();
-            temp.pop();
-        }
+        cout << "Wrong password." << endl;
+        return;
     }
 
-    ofstream outFile(MESSAGES_FILE);
-    checkFile(outFile, MESSAGES_FILE);
-    map<int, Message>::const_iterator itr;
+    string newPassword = readLine("New password: ");
 
-    for (itr = allMessages.begin(); itr != allMessages.end(); itr++)
+    if (isBlank(newPassword))
     {
-        outFile << itr->second.messageID << "|" << itr->second.senderID << "|"
-                << itr->second.receiverID << "|" << itr->second.text << endl;
+        cout << "The password can't be empty." << endl;
+        return;
     }
-}
 
-// popping the copy of the queue gives the oldest favorite first,
-// so the same order is pushed again when loading
-void Saraha::saveFavorites() const
-{
-    ofstream outFile(FAVORITES_FILE);
-    checkFile(outFile, FAVORITES_FILE);
-    map<int, User>::const_iterator it;
-
-    for (it = users.begin(); it != users.end(); it++)
-    {
-        queue<Message> temp = it->second.getFavorites();
-        while (!temp.empty())
-        {
-            outFile << it->first << " " << temp.front().messageID << endl;
-            temp.pop();
-        }
-    }
+    user.setPassword(newPassword);
+    saveUsers();
+    cout << "Password changed." << endl;
 }

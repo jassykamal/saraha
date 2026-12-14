@@ -13,22 +13,28 @@ In the table: **n** = number of users, **c** = contacts of one user,
 
 | # | Requirement | Data structure | Why it fits | Time complexity |
 |---|---|---|---|---|
-| 1 | Register / login | `map<int, User>` (key = user ID) | The map is a balanced binary search tree, so a user is found by ID quickly without checking all the users | Login: O(log n). Register: O(n), because the username must be unique and the map is not ordered by username |
+| 1 | Register / login | `vector<User>` (user ID x is at index x - 1) | IDs are 1, 2, 3, ... with no gaps, so the ID tells us the index directly | Login: **O(1)**. Register: O(n), because the username must be unique (sequential search) |
 | 2 | Add a contact | `vector<int>` kept **sorted** | The new ID is put in its correct place (one step of insertion sort), so the vector is always ready for binary search | O(log c) to check for a duplicate + O(c) to shift = **O(c)** |
-| 3 | Send a message to a contact | sender: `stack<Message>`, receiver: `vector<Message>` | The new message is always added at the end (top of the stack, back of the vector) | O(log c) to check the contact + O(log n) to find the receiver + O(1) for each push |
+| 3 | Send a message to a contact | sender: `stack<Message>`, receiver: `vector<Message>` | The new message is always added at the end (top of the stack, back of the vector) | O(log c) to check the contact + O(1) to find the receiver + O(1) for each push |
 | 4 | Undo the last sent message | `stack<Message>` | The last message sent is the first one to undo: LIFO | `pop` is **O(1)**. Removing it from the receiver is O(r + f) |
 | 5 | Search for a contact | sorted `vector<int>` + **binary search** | Each comparison cuts the searched range in half | **O(log c)** |
-| 6 | View the contacts of a user | `map` + `vector<int>` | Find the user in the map, then walk through his vector | O(log n) to find the user + O(c) to print his contacts |
+| 6 | View the contacts of a user | `vector<User>` + `vector<int>` | Find the user by index, then walk through his vector | O(1) to find the user + O(c) to print his contacts |
 | 7 | View sent messages from latest to oldest | copy of the `stack` | Popping a stack gives the latest first, which is exactly the required order | O(s) |
-| 8 | View received messages from a contact | `vector<Message>` + **sequential search** | The messages are ordered by arrival and not by sender, and we want all the matches, so every message must be checked | O(r) |
+| 8 | View received messages from a contact | binary search on the contacts, then `vector<Message>` + **sequential search** | First we check the ID is a contact. The messages are ordered by arrival and not by sender, and we want all the matches, so every message must be checked | O(log c + r) |
 | 9 | Put a message in favorites | `queue<Message>` | The new favorite enters at the rear | `push` is **O(1)**. Finding the message is O(r), checking it is not already a favorite is O(f) |
 | 10 | Remove the oldest favorite | `queue<Message>` | The oldest favorite is always at the front: FIFO | **O(1)** |
 | 11 | View all favorites | copy of the `queue` | A queue has no iterators, so we pop a copy (Lecture 8) | O(f) |
 
 **Files:** after every change the related file is written again, so saving is
-linear in the size of that file. For the messages it is O(M log M), where M is
-the number of all messages, because they are put in a `map` to order them by ID.
-This is the price of the rule "nothing is lost if the program is closed".
+linear in the size of that file. For the messages, they are collected from all the
+users and sorted by ID with **insertion sort**. This is O(M²) in the worst case, where M
+is the number of all messages, but it is fast when the data is almost sorted, as here
+(each user's messages are already in order). This is the price of the rule "nothing is
+lost if the program is closed".
+
+**Extra features:** delete a contact (binary search + `erase`, O(c)), change the
+password (O(n) to save the file), and the number of received messages shown in the
+menu (`size()`, O(1)).
 
 ## 2. Why not another data structure?
 
@@ -54,14 +60,18 @@ Binary search needs `contacts[mid]` directly. This is O(1) in a vector, but a
 list must walk from the beginning to reach the middle, so the binary search would
 not be O(log c) anymore.
 
-**Why a map for the users, and not a vector?**
+**Why a vector for the users, and not a map or a BST?**
 Finding a user by ID is done in login, sending, undo, and viewing contacts.
-In a map it is O(log n). In an unsorted vector it would be O(n).
+Our IDs are given as 1, 2, 3, ... and users are never deleted, so user x is always at
+index x - 1. Finding a user is then **O(1)**, which is faster than any search.
+A simple BST (Lecture 9) would be worse here: inserting 1, 2, 3, ... in order makes
+every new node go to the right, so the tree becomes like a linked list and searching
+becomes O(n).
 
-**Why a map, and not the simple BST of Lecture 9?**
-Our IDs are 1, 2, 3, 4, ... If we insert them in this order in a simple BST, every
-new node goes to the right, so the tree becomes like a linked list and searching
-becomes O(n). The map balances itself, so it stays O(log n).
+**Why insertion sort for saving the messages?**
+The messages of each user are already in order, so the collected vector is almost
+sorted. Insertion sort is very fast on almost sorted data (close to O(M)), while
+selection sort always does O(M²) comparisons.
 
 **Why a vector for the received messages?**
 We need to look at all of them (to filter by sender), and to remove one from any
@@ -72,14 +82,14 @@ position when its sender undoes it. A stack or a queue allows neither directly.
 ```mermaid
 classDiagram
     class Saraha {
-        -map~int, User~ users
-        -int nextUserID
+        -vector~User~ users
         -int nextMessageID
         +run()
         -registerUser()
         -login()
         -userMenu(user)
         -addContact(user)
+        -deleteContact(user)
         -sendMessage(user)
         -undoMessage(user)
         -searchContact(user)
@@ -87,6 +97,7 @@ classDiagram
         -viewReceived(user)
         -addToFavorites(user)
         -removeFromFavorites(user)
+        -changePassword(user)
         -loadData()
         -saveUsers()
         -saveContacts()
@@ -103,6 +114,7 @@ classDiagram
         -queue~Message~ favorites
         +searchContact(contactID) int
         +addContact(contactID)
+        +removeContact(contactID)
         +addSent(m)
         +undoLastSent() Message
         +viewSent()
@@ -146,11 +158,17 @@ A username can't contain `|`.
 
 - **Undo also removes the message from the receiver's favorites.** Otherwise the
   receiver could still read a message that was undone.
-- **The receiver can enter 0 to view the messages of all senders.** Without this, he
-  would not know which IDs sent him messages. He can also view messages from a
-  sender who is not in his own contacts.
+- **Viewing received messages from a contact checks that the ID is in the contacts**,
+  as the requirement says, and prints NOT FOUND if not. The receiver can also enter
+  0 to view the messages of all senders; without this, he would not know which IDs
+  sent him messages (so he could add them as contacts).
 - **Contacts are shown by ID only, without usernames.** If searching or viewing contacts
   showed usernames, a receiver could add the sender's ID to his contacts and find out
   who he is. Now the program never shows a user the username that belongs to another ID.
 - **Passwords are saved as plain text.** This is simple and enough for a course
   project, but a real application must not do it.
+- **After a restart, the ID of an undone message can be given again.** The next
+  message ID is the largest ID in the file + 1. If the last message was undone, its ID
+  is not in the file anymore. This is harmless, because the undone message was deleted
+  everywhere, so two messages never have the same ID at the same time.
+- **Deleting a contact keeps the old messages.** Only the contact is removed.

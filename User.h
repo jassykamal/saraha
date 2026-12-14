@@ -11,17 +11,18 @@ using namespace std;
 class User
 {
 public:
-    User();
     User(int theID, const string &theUsername, const string &thePassword);
 
     int getID() const;
     string getUsername() const;
     string getPassword() const;
     bool checkPassword(const string &enteredPassword) const;
+    void setPassword(const string &newPassword);
 
     // contacts
     int searchContact(int contactID) const;
     void addContact(int contactID);
+    void removeContact(int contactID);
     const vector<int> &getContacts() const;
 
     // sent messages
@@ -36,6 +37,7 @@ public:
     int searchReceived(int messageID) const;
     void removeReceived(int messageID);
     bool hasReceivedMessages() const;
+    int countReceived() const;
     void viewAllReceived() const;
     void viewReceivedFrom(int senderID) const;
 

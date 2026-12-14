@@ -6,9 +6,11 @@
 2. **`User.h`**: look at the `private` part first. The four data structures are there.
 3. **`User.cpp`**: the algorithms (binary search, insertion, stack, queue).
    **This is the most important file for the discussion.**
-4. **`Saraha.h`**: the map of users and the list of functions.
-5. **`Saraha.cpp`**: reading input, menus, then files.
-6. **`main.cpp`**: creates the system and runs it.
+4. **`Input.h` / `Input.cpp`**: reading input safely.
+5. **`Saraha.h`**: the vector of users and the list of functions.
+6. **`Saraha.cpp`**: the menus.
+7. **`SarahaFiles.cpp`**: saving and loading the files (insertion sort is here).
+8. **`main.cpp`**: creates the system and runs it.
 
 The idea of the design: `User` takes care of **one user's data**.
 `Saraha` takes care of **all the users**, the menus, and the files.
@@ -18,18 +20,16 @@ The idea of the design: `User` takes care of **one user's data**.
 | Part of the project | Lecture |
 |---|---|
 | `vector`, `push_back`, `[]` | 3 |
-| `map`, iterators, `erase`, `const_iterator` | 4 |
-| Putting a contact in its correct place (insertion sort), big-O | 5 |
+| `erase` | 4 |
+| Putting a contact in its correct place, sorting messages before saving (insertion sort), big-O | 5 |
 | Binary search on contacts, sequential search on received messages | 6 |
 | Stack of sent messages | 7 |
 | Queue of favorites, traversing a copy of it | 8 |
-| Binary search tree (the idea behind `map`) | 9 |
+| Binary search tree (why we did **not** use one for the users) | 9 |
 | `ofstream` / `ifstream` | Sheet 6, Q2 |
 
-Two things are **not** in the slides, so be ready to explain them:
-- Lecture 9 explains the BST, but not how a tree is kept **balanced**. Just know
-  that `map` does it by itself, and why it matters (see question 2 in section 7).
-- `cin.clear()`, which fixes `cin` after bad input (see `readInt` below).
+One thing is **not** in the slides, so be ready to explain it:
+`cin.clear()`, which fixes `cin` after bad input (see `readInt` below).
 
 ## 3. Message.h
 
@@ -43,11 +43,10 @@ It is a `struct` because it only holds data and has no functions.
 
 ### Basic functions
 
-- `User()`: an empty user. The map needs it: `users[id] = ...` first creates an empty
-  user, then puts the real one in it.
-- `User(id, username, password)`: creates a real user.
+- `User(id, username, password)`: creates a user.
 - `getID`, `getUsername`, `getPassword`: return the private data.
 - `checkPassword`: returns true if the entered password is correct.
+- `setPassword`: changes the password (used by "change password").
 
 ### Contacts: sorted vector
 
@@ -72,6 +71,9 @@ low=3 high=3 -> mid=3 -> contacts[3]=9     -> found, return 3
 ```
 
 If `low` becomes larger than `high`, nothing is left, so it returns -1.
+
+**`removeContact(contactID)`** finds the contact with binary search, then `erase`s it.
+`erase` moves the next contacts one position to the left, so the vector stays sorted.
 
 **`getContacts()`** returns the vector as a `const` reference: no copy is made, and
 the caller can't change it.
@@ -101,6 +103,7 @@ send #1, send #2, send #3        undo             view (pops the COPY)
 - `removeReceived(messageID)`: finds the message, then uses `erase`. The elements after
   it move one position to the left. Used when the **sender** does undo.
 - `hasReceivedMessages()`: true if the vector is not empty.
+- `countReceived()`: returns `size()`, shown at the top of the menu.
 - `viewAllReceived()`: prints all of them.
 - `viewReceivedFrom(senderID)`: a sequential search that does **not** stop at the first
   match, because we want all the messages of that sender.
@@ -142,7 +145,7 @@ start:            | #4 | #1 | #2 |
 
 ## 5. The Saraha class
 
-### Reading input (functions outside the class)
+### Reading input (`Input.cpp`, functions outside the class)
 
 - `isBlank(s)`: true if the string is empty or has only spaces.
 - `readLine(prompt)`: reads a whole line using `getline`, so the text can have spaces.
@@ -161,48 +164,48 @@ start:            | #4 | #1 | #2 |
 ### Menus
 
 - `run()`: loads the files, then shows the main menu.
-- `userExists(id)`: searches the map using `find`. If nothing is found, `find` returns
-  `users.end()`.
+- `userExists(id)`: the IDs are 1 to `users.size()`, so checking the range is enough.
+- `getUser(id)`: returns `users[id - 1]` by reference, because ID 1 is at index 0.
 - `usernameExists(username)`: sequential search on all the users.
-- `registerUser()`: checks the username and password, gives the next ID, and saves.
+- `registerUser()`: checks the username and password, gives the next ID
+  (`users.size() + 1`), `push_back`s the user, and saves.
 - `login()`: checks the ID, then the password, then opens `userMenu`.
-- `userMenu(user)`: shows the 11 choices. `user` is passed by **reference** (`&`), so
-  changes are made to the real user in the map and not to a copy.
+- `userMenu(user)`: shows the 13 choices. `user` is passed by **reference** (`&`), so
+  changes are made to the real user in the vector and not to a copy.
 - `addContact`, `sendMessage`, `undoMessage`, `searchContact`, `viewContacts`,
-  `viewReceived`, `addToFavorites`, `removeFromFavorites`: each one reads the input,
+  `viewReceived`, `addToFavorites`, `removeFromFavorites`, `deleteContact`,
+  `changePassword`: each one reads the input,
   checks for errors, calls the function in `User`, saves, and prints the result.
 
 `searchContact` and `viewContacts` print only IDs and never usernames, to keep the senders
 anonymous.
-
-`it->first` is the key (the ID) and `it->second` is the value (the `User`).
 
 What happens when user 1 sends "hello" to user 2:
 
 ```
                       Message {7, 1, 2, "hello"}
                          /                  \
-users[1].sent  (push on the top)    users[2].received  (push_back)
+user 1: sent  (push on the top)    user 2: received  (push_back)
 ```
 
 Undo does the opposite: `pop` from user 1, then find message 7 **by its ID** in user 2
 and remove it. The ID is needed because other users may have sent messages to user 2
 after it, so it may not be the last one in his vector.
 
-### Files
+### Files (`SarahaFiles.cpp`)
 
 - `loadData()`: calls the four load functions. The order matters: contacts and messages
   need the users, and favorites need the messages.
-- `saveUsers()` and `saveContacts()`: walk through the map and write each line.
+- `saveUsers()` and `saveContacts()`: walk through the vector and write each line.
 - `saveMessages()`: popping a stack gives the **newest** first, but the file must start
-  with the **oldest**. So all the messages are put in a `map` with the message ID as the
-  key. The map is ordered by key, and IDs increase with time, so walking through it goes
-  from oldest to newest.
+  with the **oldest**. So all the messages are collected in one vector, then
+  `sortByID` sorts them by message ID with **insertion sort**. IDs increase with time,
+  so this is from oldest to newest.
 - `saveFavorites()`: pops a copy of each queue. This already gives the oldest first.
 - `checkFile()`: prints an error if a file can't be written.
 
-`nextUserID` and `nextMessageID` are not saved. When loading, each one becomes the
-largest ID found + 1.
+`nextMessageID` is not saved. When loading, it becomes the largest ID found + 1.
+The next user ID is not stored at all: it is always `users.size() + 1`.
 
 ## 6. Try it yourself
 
@@ -219,10 +222,10 @@ largest ID found + 1.
 Undo removes the last message sent, and a stack is LIFO. `pop` is O(1). It also gives
 the order "latest to oldest" directly.
 
-**2. Why a map and not your own BST from Sheet 9?**
-The IDs are 1, 2, 3, ... In a simple BST, each new ID goes to the right, so the tree
-becomes like a linked list and searching is O(n). The map keeps itself balanced, so it
-stays O(log n).
+**2. Why a vector for the users and not your own BST from Sheet 9?**
+The IDs are 1, 2, 3, ... with no gaps, so user x is at index x - 1 and finding him is
+O(1). In a simple BST, each new ID goes to the right, so the tree becomes like a linked
+list and searching is O(n).
 
 **3. Why a queue for the favorites?**
 We remove the oldest, which is the first one added: FIFO. `pop` is O(1).
