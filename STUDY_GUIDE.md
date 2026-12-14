@@ -8,9 +8,10 @@
    **This is the most important file for the discussion.**
 4. **`Input.h` / `Input.cpp`**: reading input safely.
 5. **`Saraha.h`**: the vector of users and the list of functions.
-6. **`Saraha.cpp`**: the menus.
+6. **`Saraha.cpp`**: the actions (add a contact, send, undo, ...).
 7. **`SarahaFiles.cpp`**: saving and loading the files (insertion sort is here).
-8. **`main.cpp`**: creates the system and runs it.
+8. **`Console.cpp`**: the console version (menus).
+9. **`Web.cpp`** and **`web/style.css`**: the web version (see section 6).
 
 The idea of the design: `User` takes care of **one user's data**.
 `Saraha` takes care of **all the users**, the menus, and the files.
@@ -84,8 +85,8 @@ the caller can't change it.
 - `hasSentMessages()`: true if the stack is not empty.
 - `undoLastSent()`: saves `top()`, then `pop()`, and returns the message. We need both
   because `pop()` does not return anything.
-- `getSent()`: returns a **copy** of the stack (used for saving).
-- `viewSent()`: copies the stack and pops the copy.
+- `getSentList()`: copies the stack and pops the copy into a vector, so the list is
+  from latest to oldest. The real stack is not changed.
 
 ```
 send #1, send #2, send #3        undo             view (pops the COPY)
@@ -102,14 +103,13 @@ send #1, send #2, send #3        undo             view (pops the COPY)
 - `searchReceived(messageID)`: sequential search, returns the index or -1.
 - `removeReceived(messageID)`: finds the message, then uses `erase`. The elements after
   it move one position to the left. Used when the **sender** does undo.
-- `hasReceivedMessages()`: true if the vector is not empty.
 - `countReceived()`: returns `size()`, shown at the top of the menu.
-- `viewAllReceived()`: prints all of them.
-- `viewReceivedFrom(senderID)`: a sequential search that does **not** stop at the first
+- `getReceivedFrom(senderID)`: returns the messages of this sender (0 = all of them).
+  It is a sequential search that does **not** stop at the first
   match, because we want all the messages of that sender.
 
-`printReceived(m)` is a small function outside the class. It prints only the **ID** of
-the sender. This is the place where the sender stays anonymous.
+The `User` class never prints anything. It returns lists, and the console or the web
+page shows them. Both show only the **ID** of the sender, so he stays anonymous.
 
 ### Favorites: queue
 
@@ -118,8 +118,8 @@ the sender. This is the place where the sender stays anonymous.
 - `addFavorite(messageID)`: finds the received message and `push`es it.
 - `hasFavorites()`: true if the queue is not empty.
 - `removeOldestFavorite()`: saves `front()`, then `pop()`, and returns it.
-- `getFavorites()`: returns a copy of the queue (used for saving).
-- `viewFavorites()`: copies the queue and pops the copy (Lecture 8, "Queue traversal").
+- `getFavoritesList()`: copies the queue and pops the copy into a vector, from oldest
+  to newest (Lecture 8, "Queue traversal").
 
 ```
 add #4, add #1, add #2:      front -> | #4 | #1 | #2 | <- rear
@@ -145,6 +145,10 @@ start:            | #4 | #1 | #2 |
 
 ## 5. The Saraha class
 
+`Saraha` has **no `cin` and no `cout`**. Each action takes its input as parameters and
+returns its result as a string, for example `sendMessage(user, 2, "hi")` returns
+`"Message #5 sent."`. This is why the console and the web page can use the same code.
+
 ### Reading input (`Input.cpp`, functions outside the class)
 
 - `isBlank(s)`: true if the string is empty or has only spaces.
@@ -161,24 +165,22 @@ start:            | #4 | #1 | #2 |
 - `stopIfInputEnded()`: if the input is closed (Ctrl+Z), the program stops. Without it,
   `readInt` would repeat forever.
 
-### Menus
+### Actions
 
-- `run()`: loads the files, then shows the main menu.
+- The constructor loads the four files. The order matters: contacts and messages need
+  the users, and favorites need the messages.
 - `userExists(id)`: the IDs are 1 to `users.size()`, so checking the range is enough.
 - `getUser(id)`: returns `users[id - 1]` by reference, because ID 1 is at index 0.
 - `usernameExists(username)`: sequential search on all the users.
-- `registerUser()`: checks the username and password, gives the next ID
+- `registerUser(username, password)`: checks them, gives the next ID
   (`users.size() + 1`), `push_back`s the user, and saves.
-- `login()`: checks the ID, then the password, then opens `userMenu`.
-- `userMenu(user)`: shows the 13 choices. `user` is passed by **reference** (`&`), so
-  changes are made to the real user in the vector and not to a copy.
-- `addContact`, `sendMessage`, `undoMessage`, `searchContact`, `viewContacts`,
-  `viewReceived`, `addToFavorites`, `removeFromFavorites`, `deleteContact`,
-  `changePassword`: each one reads the input,
-  checks for errors, calls the function in `User`, saves, and prints the result.
+- `login(id, password)`: true if the ID exists and the password is correct.
+- `addContact`, `deleteContact`, `searchContact`, `sendMessage`, `undoMessage`,
+  `addToFavorites`, `removeFromFavorites`, `changePassword`: each one checks for errors,
+  calls the function in `User`, saves, and returns the result. The user is passed by
+  **reference** (`&`), so changes are made to the real user in the vector.
 
-`searchContact` and `viewContacts` print only IDs and never usernames, to keep the senders
-anonymous.
+Only IDs are shown and never usernames, to keep the senders anonymous.
 
 What happens when user 1 sends "hello" to user 2:
 
@@ -194,8 +196,6 @@ after it, so it may not be the last one in his vector.
 
 ### Files (`SarahaFiles.cpp`)
 
-- `loadData()`: calls the four load functions. The order matters: contacts and messages
-  need the users, and favorites need the messages.
 - `saveUsers()` and `saveContacts()`: walk through the vector and write each line.
 - `saveMessages()`: popping a stack gives the **newest** first, but the file must start
   with the **oldest**. So all the messages are collected in one vector, then
@@ -207,7 +207,45 @@ after it, so it may not be the last one in his vector.
 `nextMessageID` is not saved. When loading, it becomes the largest ID found + 1.
 The next user ID is not stored at all: it is always `users.size() + 1`.
 
-## 6. Try it yourself
+## 6. The two versions: console and web page
+
+**`Console.cpp`** has `main()` and the menus. It reads with `readInt` / `readLine`, calls
+`Saraha`, and prints the result with `cout`. For example, choice 1 is:
+`cout << app.addContact(user, readInt("ID of the user to add: ")) << endl;`
+
+**`Web.cpp`** does the same job for the browser. The idea is exactly the console menu:
+
+| Console | Web |
+|---|---|
+| The user types a choice | The user clicks a button, the browser asks for a path, e.g. `/send` |
+| `readInt` / `readLine` | `number(req, "to")` / `text(req, "text")` read the fields of the form |
+| `cout << result` | `done(res, result)` keeps the result and shows the page again with it on top |
+| The `while (true)` menu loop | `server.listen("localhost", 8080)` waits for clicks forever |
+| `if (choice == 2) sendMessage...` | `server.Post("/send", sendMessage);` connects a path to its function |
+
+From `httplib.h` we only use: `Server`, `server.Get` / `server.Post` (connect a path to a
+function), `req.get_param_value` (read a form field), `res.set_content` (send a page),
+`res.set_redirect` (go back to the home page), `set_mount_point` (send the files in the
+`web` folder, like `style.css`), and `listen`. We use it like we use the STL: we know
+what each function does, not how it is written inside.
+
+The rest of `Web.cpp`:
+- `currentID`: the logged in user (0 = nobody). Like the console, one user at a time.
+- `notice`: the result of the last button, shown at the top of the next page.
+- `escape(s)`: a message like `<b>hi</b>` would change the page, so `<` becomes `&lt;`
+  and the browser shows it as text.
+- `field`, `form`, `card`, `messageList`, `contactList`: build small pieces of HTML as
+  strings, so the same HTML is not written many times.
+- `page`, `loginPage`, `homePage`: build the whole page. The home page reads `from`
+  (filter the received messages) and `of` (view the contacts of a user) from the address,
+  e.g. `/?from=3`.
+- One small function for each button, e.g. `sendMessage` calls `app.sendMessage` and
+  `done`.
+- `checkLogin`: runs before every request, so nobody can use the buttons without login.
+
+There is no JavaScript: every button is a normal HTML `<form>`.
+
+## 7. Try it yourself
 
 1. Register 2 users, add a contact, send 3 messages, and open `messages.txt`.
 2. Undo one message and open the file again.
@@ -216,7 +254,7 @@ The next user ID is not stored at all: it is always `users.size() + 1`.
    for them. See how binary search fails when the data is not sorted as it expects.
    (Then change it back.)
 
-## 7. Likely discussion questions
+## 8. Likely discussion questions
 
 **1. Why did you use a stack for the sent messages?**
 Undo removes the last message sent, and a stack is LIFO. `pop` is O(1). It also gives
@@ -270,9 +308,9 @@ one is on the top again.
 his favorites, O(f), and then saves the files.
 
 **14. What does `const` after a function mean?**
-The function does not change the object, for example `viewSent() const`.
+The function does not change the object, for example `getSentList() const`.
 
-**15. Why is `userMenu(User &user)` using `&`?**
+**15. Why is `addContact(User &user, ...)` using `&`?**
 Without it, the function would work on a copy of the user, and all the changes would
 be lost.
 
@@ -284,4 +322,9 @@ can see the usernames, because the data is saved as plain text.
 
 **17. What would you improve?**
 Hide the passwords in the file, add to the end of the file when sending a message and
-not write the whole file again, and make a GUI.
+not write the whole file again, and let many users use the web page at the same time
+(now it is one user at a time, like the console).
+
+**18. Did you change the data structures to make the web page?**
+No. The web page only replaces `cin` and `cout`. It calls the same `Saraha` and `User`
+functions as the console, so the stack, queue, vectors, searches and sorting are the same.

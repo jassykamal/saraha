@@ -6,41 +6,37 @@
 #include "User.h"
 using namespace std;
 
+// all the users and the actions on them, with no input or output:
+// each action returns its result as a string, so the console and the
+// web page can show it in their own way
 class Saraha
 {
 public:
-    Saraha();
-    void run();   // loads the data and shows the main menu
+    Saraha();   // loads the data from the files
+
+    bool userExists(int id) const;
+    User &getUser(int id);
+
+    string registerUser(const string &username, const string &password);
+    bool login(int id, const string &password);
+
+    string addContact(User &user, int contactID);
+    string deleteContact(User &user, int contactID);
+    string searchContact(const User &user, int contactID) const;
+    string sendMessage(User &user, int receiverID, const string &text);
+    string undoMessage(User &user);
+    string addToFavorites(User &user, int messageID);
+    string removeFromFavorites(User &user);
+    string changePassword(User &user, const string &oldPassword, const string &newPassword);
 
 private:
     // IDs are 1, 2, 3, ... with no gaps, so user ID x is at index x - 1
     vector<User> users;
     int nextMessageID;
 
-    // helpers
-    bool userExists(int id) const;
-    User &getUser(int id);
     bool usernameExists(const string &username) const;
 
-    // main menu
-    void registerUser();
-    void login();
-
-    // user menu (user = the one who is logged in)
-    void userMenu(User &user);
-    void addContact(User &user);
-    void deleteContact(User &user);
-    void sendMessage(User &user);
-    void undoMessage(User &user);
-    void searchContact(const User &user);
-    void viewContacts(const User &user);
-    void viewReceived(const User &user);
-    void addToFavorites(User &user);
-    void removeFromFavorites(User &user);
-    void changePassword(User &user);
-
     // files (in SarahaFiles.cpp)
-    void loadData();
     void loadUsers();
     void loadContacts();
     void loadMessages();
