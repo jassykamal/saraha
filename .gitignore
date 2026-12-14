@@ -1,0 +1,22 @@
+# compiled programs and object files
+*.exe
+*.o
+*.obj
+*.pdb
+*.ilk
+# the program when it is compiled on Linux or Mac
+/saraha
+
+# build and editor folders
+build/
+Debug/
+Release/
+x64/
+.vs/
+.vscode/
+
+# data saved by the program (has usernames and passwords)
+users.txt
+contacts.txt
+messages.txt
+favorites.txt
