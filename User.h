@@ -29,17 +29,14 @@ public:
     void addSent(const Message &m);
     bool hasSentMessages() const;
     Message undoLastSent();
-    stack<Message> getSent() const;
-    void viewSent() const;
+    vector<Message> getSentList() const;
 
     // received messages
     void addReceived(const Message &m);
     int searchReceived(int messageID) const;
     void removeReceived(int messageID);
-    bool hasReceivedMessages() const;
     int countReceived() const;
-    void viewAllReceived() const;
-    void viewReceivedFrom(int senderID) const;
+    vector<Message> getReceivedFrom(int senderID) const;
 
     // favorite messages
     bool isFavorite(int messageID) const;
@@ -47,8 +44,7 @@ public:
     bool hasFavorites() const;
     Message removeOldestFavorite();
     void removeFavorite(int messageID);
-    queue<Message> getFavorites() const;
-    void viewFavorites() const;
+    vector<Message> getFavoritesList() const;
 
 private:
     int id;

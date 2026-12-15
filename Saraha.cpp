@@ -1,47 +1,18 @@
-#include <iostream>
 #include "Saraha.h"
 #include "Input.h"
 using namespace std;
 
-// the menus of the Saraha class (the files are in SarahaFiles.cpp)
+// the actions of the Saraha class (the files are in SarahaFiles.cpp)
 
-// ==================== main menu ====================
-
+// the order is important: the messages need the users,
+// and the favorites need the messages
 Saraha::Saraha()
 {
     nextMessageID = 1;
-}
-
-void Saraha::run()
-{
-    loadData();
-
-    while (true)
-    {
-        cout << endl << "===== Modified Saraha =====" << endl;
-        cout << "1) Register" << endl;
-        cout << "2) Login" << endl;
-        cout << "3) Exit" << endl;
-        int choice = readInt("Enter your choice: ");
-
-        if (choice == 1)
-        {
-            registerUser();
-        }
-        else if (choice == 2)
-        {
-            login();
-        }
-        else if (choice == 3)
-        {
-            cout << "Goodbye!" << endl;
-            break;
-        }
-        else
-        {
-            cout << "Invalid choice." << endl;
-        }
-    }
+    loadUsers();
+    loadContacts();
+    loadMessages();
+    loadFavorites();
 }
 
 // the IDs are 1 to users.size(), so checking the range is enough: O(1)
@@ -71,205 +42,90 @@ bool Saraha::usernameExists(const string &username) const
     return false;
 }
 
-void Saraha::registerUser()
-{
-    string username = readLine("Username: ");
+// ==================== register / login ====================
 
-    if (isBlank(username))
+string Saraha::registerUser(const string &username, const string &password)
+{
+    if (isBlank(username) || isBlank(password))
     {
-        cout << "The username can't be empty." << endl;
-        return;
+        return "The username and the password can't be empty.";
     }
     if (username.find('|') != string::npos)
     {
-        cout << "The username can't contain '|'." << endl;   // separator in the file
-        return;
+        return "The username can't contain '|'.";   // separator in the file
     }
     if (usernameExists(username))
     {
-        cout << "This username is already taken." << endl;
-        return;
-    }
-
-    string password = readLine("Password: ");
-
-    if (isBlank(password))
-    {
-        cout << "The password can't be empty." << endl;
-        return;
+        return "This username is already taken.";
     }
 
     int id = users.size() + 1;       // the next free ID
     users.push_back(User(id, username, password));
     saveUsers();
-
-    cout << "Registered successfully. Your ID is " << id
-         << " (use it to login)." << endl;
+    return "Registered successfully. Your ID is " + to_string(id) + " (use it to login).";
 }
 
-void Saraha::login()
+bool Saraha::login(int id, const string &password)
 {
-    int id = readInt("ID: ");
-
-    if (!userExists(id))
-    {
-        cout << "There is no user with this ID." << endl;
-        return;
-    }
-
-    string password = readLine("Password: ");
-
-    if (!getUser(id).checkPassword(password))
-    {
-        cout << "Wrong password." << endl;
-        return;
-    }
-
-    cout << "Welcome " << getUser(id).getUsername() << "!" << endl;
-    userMenu(getUser(id));
+    return userExists(id) && getUser(id).checkPassword(password);
 }
 
-// ==================== user menu ====================
+// ==================== contacts ====================
 
-void Saraha::userMenu(User &user)
+string Saraha::addContact(User &user, int contactID)
 {
-    while (true)
-    {
-        cout << endl << "===== " << user.getUsername()
-             << " (ID " << user.getID() << ") =====" << endl;
-        cout << "You have " << user.countReceived() << " received message(s)." << endl;
-        cout << " 1) Add a contact" << endl;
-        cout << " 2) Send a message" << endl;
-        cout << " 3) Undo the last sent message" << endl;
-        cout << " 4) Search for a contact" << endl;
-        cout << " 5) View the contacts of a user" << endl;
-        cout << " 6) View sent messages (latest to oldest)" << endl;
-        cout << " 7) View received messages from a contact" << endl;
-        cout << " 8) Put a message in favorites" << endl;
-        cout << " 9) Remove the oldest message from favorites" << endl;
-        cout << "10) View favorite messages" << endl;
-        cout << "11) Delete a contact" << endl;
-        cout << "12) Change password" << endl;
-        cout << "13) Logout" << endl;
-        int choice = readInt("Enter your choice: ");
-        cout << endl;
-
-        if (choice == 1)
-        {
-            addContact(user);
-        }
-        else if (choice == 2)
-        {
-            sendMessage(user);
-        }
-        else if (choice == 3)
-        {
-            undoMessage(user);
-        }
-        else if (choice == 4)
-        {
-            searchContact(user);
-        }
-        else if (choice == 5)
-        {
-            viewContacts(user);
-        }
-        else if (choice == 6)
-        {
-            user.viewSent();
-        }
-        else if (choice == 7)
-        {
-            viewReceived(user);
-        }
-        else if (choice == 8)
-        {
-            addToFavorites(user);
-        }
-        else if (choice == 9)
-        {
-            removeFromFavorites(user);
-        }
-        else if (choice == 10)
-        {
-            user.viewFavorites();
-        }
-        else if (choice == 11)
-        {
-            deleteContact(user);
-        }
-        else if (choice == 12)
-        {
-            changePassword(user);
-        }
-        else if (choice == 13)
-        {
-            cout << "Logged out." << endl;
-            break;
-        }
-        else
-        {
-            cout << "Invalid choice." << endl;
-        }
-    }
-}
-
-void Saraha::addContact(User &user)
-{
-    int contactID = readInt("ID of the user to add: ");
-
     if (contactID == user.getID())
     {
-        cout << "You can't add yourself." << endl;
+        return "You can't add yourself.";
     }
-    else if (!userExists(contactID))
+    if (!userExists(contactID))
     {
-        cout << "There is no user with this ID." << endl;
+        return "There is no user with this ID.";
     }
-    else if (user.searchContact(contactID) != -1)
+    if (user.searchContact(contactID) != -1)
     {
-        cout << "This user is already in your contacts." << endl;
+        return "This user is already in your contacts.";
     }
-    else
-    {
-        user.addContact(contactID);
-        saveContacts();
-        cout << "User ID " << contactID << " added to your contacts." << endl;
-    }
+
+    user.addContact(contactID);
+    saveContacts();
+    return "User ID " + to_string(contactID) + " added to your contacts.";
 }
 
 // the old messages with this contact are kept
-void Saraha::deleteContact(User &user)
+string Saraha::deleteContact(User &user, int contactID)
 {
-    int contactID = readInt("ID of the contact to delete: ");
-
     if (user.searchContact(contactID) == -1)
     {
-        cout << "NOT FOUND" << endl;
-        return;
+        return "NOT FOUND";
     }
 
     user.removeContact(contactID);
     saveContacts();
-    cout << "User ID " << contactID << " removed from your contacts." << endl;
+    return "User ID " + to_string(contactID) + " removed from your contacts.";
 }
 
-void Saraha::sendMessage(User &user)
+// only the ID is shown, so the senders stay anonymous
+string Saraha::searchContact(const User &user, int contactID) const
 {
-    int receiverID = readInt("ID of the receiver: ");
+    if (user.searchContact(contactID) == -1)
+    {
+        return "NOT FOUND";
+    }
+    return "Found: user ID " + to_string(contactID) + " is in your contacts.";
+}
 
+// ==================== messages ====================
+
+string Saraha::sendMessage(User &user, int receiverID, const string &text)
+{
     if (user.searchContact(receiverID) == -1)
     {
-        cout << "You can only send to your contacts." << endl;
-        return;
+        return "You can only send to your contacts.";
     }
-
-    string text = readLine("Message: ");
-
     if (isBlank(text))
     {
-        cout << "The message can't be empty." << endl;
-        return;
+        return "The message can't be empty.";
     }
 
     Message m;
@@ -283,16 +139,14 @@ void Saraha::sendMessage(User &user)
     user.addSent(m);
     getUser(receiverID).addReceived(m);
     saveMessages();
-
-    cout << "Message #" << m.messageID << " sent." << endl;
+    return "Message #" + to_string(m.messageID) + " sent.";
 }
 
-void Saraha::undoMessage(User &user)
+string Saraha::undoMessage(User &user)
 {
     if (!user.hasSentMessages())
     {
-        cout << "No messages to undo." << endl;
-        return;
+        return "No messages to undo.";
     }
 
     // remove it from the sender, then from the receiver
@@ -301,139 +155,54 @@ void Saraha::undoMessage(User &user)
     getUser(m.receiverID).removeFavorite(m.messageID);
     saveMessages();
     saveFavorites();
-
-    cout << "Message #" << m.messageID << " to user ID " << m.receiverID
-         << " was undone: " << m.text << endl;
+    return "Message #" + to_string(m.messageID) + " to user ID " + to_string(m.receiverID)
+         + " was undone: " + m.text;
 }
 
-void Saraha::searchContact(const User &user)
+// ==================== favorites ====================
+
+string Saraha::addToFavorites(User &user, int messageID)
 {
-    int contactID = readInt("ID of the contact: ");
-
-    if (user.searchContact(contactID) == -1)
-    {
-        cout << "NOT FOUND" << endl;
-    }
-    else
-    {
-        // only the ID is shown, so the senders stay anonymous
-        cout << "Found: user ID " << contactID << " is in your contacts." << endl;
-    }
-}
-
-void Saraha::viewContacts(const User &user)
-{
-    cout << "(Enter your own ID, " << user.getID()
-         << ", to view your contacts)" << endl;
-    int id = readInt("User ID: ");
-
-    if (!userExists(id))
-    {
-        cout << "There is no user with this ID." << endl;
-        return;
-    }
-
-    const vector<int> &contacts = getUser(id).getContacts();
-    int n = contacts.size();
-
-    if (n == 0)
-    {
-        cout << "User ID " << id << " has no contacts." << endl;
-        return;
-    }
-
-    cout << "Contacts of user ID " << id << ":" << endl;
-    for (int i = 0; i < n; i++)
-    {
-        cout << "User ID " << contacts[i] << endl;   // no username (anonymous)
-    }
-}
-
-void Saraha::viewReceived(const User &user)
-{
-    if (!user.hasReceivedMessages())
-    {
-        cout << "No received messages." << endl;
-        return;
-    }
-
-    int senderID = readInt("ID of the contact (0 = all senders): ");
-
-    if (senderID == 0)
-    {
-        user.viewAllReceived();
-    }
-    else if (user.searchContact(senderID) == -1)
-    {
-        cout << "NOT FOUND: user ID " << senderID << " is not in your contacts." << endl;
-    }
-    else
-    {
-        user.viewReceivedFrom(senderID);
-    }
-}
-
-void Saraha::addToFavorites(User &user)
-{
-    if (!user.hasReceivedMessages())
-    {
-        cout << "No received messages." << endl;
-        return;
-    }
-
-    // show the messages, so the user knows their IDs
-    user.viewAllReceived();
-    int messageID = readInt("ID of the message to put in favorites: ");
-
     if (user.searchReceived(messageID) == -1)
     {
-        cout << "You have no received message with this ID." << endl;
+        return "You have no received message with this ID.";
     }
-    else if (user.isFavorite(messageID))
+    if (user.isFavorite(messageID))
     {
-        cout << "This message is already in favorites." << endl;
+        return "This message is already in favorites.";
     }
-    else
-    {
-        user.addFavorite(messageID);
-        saveFavorites();
-        cout << "Message #" << messageID << " added to favorites." << endl;
-    }
+
+    user.addFavorite(messageID);
+    saveFavorites();
+    return "Message #" + to_string(messageID) + " added to favorites.";
 }
 
-void Saraha::removeFromFavorites(User &user)
+string Saraha::removeFromFavorites(User &user)
 {
     if (!user.hasFavorites())
     {
-        cout << "Favorites is empty." << endl;
-        return;
+        return "Favorites is empty.";
     }
 
     Message m = user.removeOldestFavorite();
     saveFavorites();
-    cout << "Message #" << m.messageID << " removed from favorites: "
-         << m.text << endl;
+    return "Message #" + to_string(m.messageID) + " removed from favorites: " + m.text;
 }
 
-void Saraha::changePassword(User &user)
-{
-    string oldPassword = readLine("Current password: ");
+// ==================== password ====================
 
+string Saraha::changePassword(User &user, const string &oldPassword, const string &newPassword)
+{
     if (!user.checkPassword(oldPassword))
     {
-        cout << "Wrong password." << endl;
-        return;
+        return "Wrong password.";
     }
-
-    string newPassword = readLine("New password: ");
-
     if (isBlank(newPassword))
     {
-        cout << "The password can't be empty." << endl;
-        return;
+        return "The password can't be empty.";
     }
 
     user.setPassword(newPassword);
     saveUsers();
-    cout << "Password changed." << endl;
+    return "Password changed.";
 }

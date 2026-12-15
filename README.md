@@ -1,7 +1,8 @@
 # Modified Saraha
 
-A console application for sending messages anonymously: the receiver sees only the ID
-of the sender. The data is saved in text files.
+An application for sending messages anonymously: the receiver sees only the ID of the
+sender. The data is saved in text files. It has two versions that share the same code:
+a **console** version and a **web page** version (the bonus GUI).
 
 ## Files
 
@@ -9,29 +10,52 @@ of the sender. The data is saved in text files.
 |---|---|
 | `Message.h` | The `Message` struct |
 | `User.h` / `User.cpp` | The `User` class: contacts, sent, received, favorites |
-| `Saraha.h` / `Saraha.cpp` | The system: all users and the menus |
+| `Saraha.h` / `Saraha.cpp` | The system: all users and the actions on them (no input or output) |
 | `SarahaFiles.cpp` | The `Saraha` functions that save and load the files |
 | `Input.h` / `Input.cpp` | Reading numbers and lines from the keyboard safely |
-| `main.cpp` | Creates the system and runs it |
+| `Console.cpp` | The console version: menus with `cin` / `cout` |
+| `Web.cpp` | The web version: one function for each button of the page |
+| `web/style.css` | The design of the web page |
+| `httplib.h` | A one-file library that lets a C++ program answer a browser (not written by us) |
 | `report.md` | The data structures, why they were chosen, and their complexity |
 | `STUDY_GUIDE.md` | Explanation of the code and discussion questions |
 
-## Run with g++
+## Run the console version with g++
 
 Open a terminal in this folder:
 
 ```
-g++ -std=c++20 -Wall -Wextra main.cpp User.cpp Saraha.cpp SarahaFiles.cpp Input.cpp -o saraha
+g++ -std=c++20 -Wall -Wextra Console.cpp User.cpp Saraha.cpp SarahaFiles.cpp Input.cpp -o saraha
 ```
 
 Then run `.\saraha` (PowerShell) or `./saraha` (Git Bash).
 
+## Run the web version with g++
+
+Open a terminal in this folder:
+
+```
+g++ -std=c++20 -static Web.cpp User.cpp Saraha.cpp SarahaFiles.cpp Input.cpp -o saraha_web -lws2_32
+```
+
+It takes about half a minute, because `httplib.h` is big. Then run `.\saraha_web`
+(PowerShell) or `./saraha_web` (Git Bash), and open **http://localhost:8080** in the
+browser. Keep the terminal open while using the page, and press **Ctrl + C** in it to
+stop. Run it from this folder, so it finds `web/style.css`.
+
+- `-static` puts the needed libraries inside the program, so it runs on any Windows PC.
+- `-lws2_32` adds the Windows network library that `httplib.h` uses.
+
+Both versions use the same data files, so a message sent on the web page can be seen in
+the console version, and the opposite.
+
 ## Run with Visual Studio
 
 1. Create a new project: **Console App** (C++). Delete the `.cpp` file it creates.
-2. Copy the five `.cpp` files and the four `.h` files to the project folder.
+2. Copy `Console.cpp`, `User.cpp`, `Saraha.cpp`, `SarahaFiles.cpp`, `Input.cpp` and the
+   `.h` files (except `httplib.h`) to the project folder.
 3. In Solution Explorer, right-click the project, then **Add > Existing Item**, and
-   choose the nine files.
+   choose these files.
 4. Press **Ctrl + F5**.
 
 ## Data files

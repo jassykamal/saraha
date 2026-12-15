@@ -1,13 +1,5 @@
-#include <iostream>
 #include "User.h"
 using namespace std;
-
-// prints a received message: only the ID of the sender is shown (anonymous)
-void printReceived(const Message &m)
-{
-    cout << "Message #" << m.messageID << " from user ID " << m.senderID
-         << ": " << m.text << endl;
-}
 
 User::User(int theID, const string &theUsername, const string &thePassword)
 {
@@ -123,29 +115,19 @@ Message User::undoLastSent()
     return last;
 }
 
-// returns a copy of the stack, so the real one is not changed
-stack<Message> User::getSent() const
+// pops a copy of the stack (the real one is not changed),
+// so the list is from latest to oldest
+vector<Message> User::getSentList() const
 {
-    return sent;
-}
+    vector<Message> list;
+    stack<Message> temp(sent);
 
-// prints the sent messages from latest to oldest
-void User::viewSent() const
-{
-    if (sent.empty())
-    {
-        cout << "No sent messages." << endl;
-        return;
-    }
-
-    stack<Message> temp(sent);       // pop the copy, not the real stack
     while (!temp.empty())
     {
-        Message m = temp.top();
-        cout << "Message #" << m.messageID << " to user ID " << m.receiverID
-             << ": " << m.text << endl;
+        list.push_back(temp.top());
         temp.pop();
     }
+    return list;
 }
 
 // ==================== received messages (vector) ====================
@@ -181,46 +163,26 @@ void User::removeReceived(int messageID)
     }
 }
 
-bool User::hasReceivedMessages() const
-{
-    return !received.empty();
-}
-
 int User::countReceived() const
 {
     return received.size();
 }
 
-void User::viewAllReceived() const
-{
-    int n = received.size();
-
-    for (int i = 0; i < n; i++)
-    {
-        printReceived(received[i]);
-    }
-}
-
 // sequential search that does not stop at the first match:
-// prints every message that came from senderID
-void User::viewReceivedFrom(int senderID) const
+// returns every message that came from senderID (0 = from everyone)
+vector<Message> User::getReceivedFrom(int senderID) const
 {
+    vector<Message> list;
     int n = received.size();
-    bool found = false;
 
     for (int i = 0; i < n; i++)
     {
-        if (received[i].senderID == senderID)
+        if (senderID == 0 || received[i].senderID == senderID)
         {
-            printReceived(received[i]);
-            found = true;
+            list.push_back(received[i]);
         }
     }
-
-    if (!found)
-    {
-        cout << "No messages from user ID " << senderID << "." << endl;
-    }
+    return list;
 }
 
 // ==================== favorite messages (queue) ====================
@@ -284,25 +246,17 @@ void User::removeFavorite(int messageID)
     }
 }
 
-// returns a copy of the queue, so the real one is not changed
-queue<Message> User::getFavorites() const
+// pops a copy of the queue (the real one is not changed),
+// so the list is from oldest to newest favorite
+vector<Message> User::getFavoritesList() const
 {
-    return favorites;
-}
+    vector<Message> list;
+    queue<Message> temp(favorites);
 
-// prints the favorites from oldest to newest
-void User::viewFavorites() const
-{
-    if (favorites.empty())
-    {
-        cout << "Favorites is empty." << endl;
-        return;
-    }
-
-    queue<Message> temp(favorites);  // pop the copy, not the real queue
     while (!temp.empty())
     {
-        printReceived(temp.front());
+        list.push_back(temp.front());
         temp.pop();
     }
+    return list;
 }

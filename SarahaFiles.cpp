@@ -13,15 +13,6 @@ const string FAVORITES_FILE = "favorites.txt";
 // ==================== loading the files ====================
 
 // if a file does not exist, its while loop does not run (start empty)
-// the order is important: the messages need the users,
-// and the favorites need the messages
-void Saraha::loadData()
-{
-    loadUsers();
-    loadContacts();
-    loadMessages();
-    loadFavorites();
-}
 
 // each line: id|username|password
 // the file is saved in order of ID, so push_back puts user x at index x - 1
@@ -168,11 +159,12 @@ void Saraha::saveMessages() const
 
     for (int i = 0; i < n; i++)
     {
-        stack<Message> temp = users[i].getSent();
-        while (!temp.empty())
+        vector<Message> sent = users[i].getSentList();
+        int s = sent.size();
+
+        for (int j = 0; j < s; j++)
         {
-            allMessages.push_back(temp.top());
-            temp.pop();
+            allMessages.push_back(sent[j]);
         }
     }
 
@@ -189,7 +181,7 @@ void Saraha::saveMessages() const
     }
 }
 
-// popping the copy of the queue gives the oldest favorite first,
+// the list is from the oldest favorite to the newest,
 // so the same order is pushed again when loading
 void Saraha::saveFavorites() const
 {
@@ -199,11 +191,12 @@ void Saraha::saveFavorites() const
 
     for (int i = 0; i < n; i++)
     {
-        queue<Message> temp = users[i].getFavorites();
-        while (!temp.empty())
+        vector<Message> favorites = users[i].getFavoritesList();
+        int f = favorites.size();
+
+        for (int j = 0; j < f; j++)
         {
-            outFile << users[i].getID() << " " << temp.front().messageID << endl;
-            temp.pop();
+            outFile << users[i].getID() << " " << favorites[j].messageID << endl;
         }
     }
 }

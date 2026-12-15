@@ -1,6 +1,6 @@
 # Modified Saraha - Project Report
 
-Data Structures and Algorithms course project (C++ console application).
+Data Structures and Algorithms course project (C++, console and web page versions).
 
 Modified Saraha lets users send messages anonymously: the receiver sees only the
 **ID** of the sender, never his username. All the data is saved in text files.
@@ -84,21 +84,19 @@ classDiagram
     class Saraha {
         -vector~User~ users
         -int nextMessageID
-        +run()
-        -registerUser()
-        -login()
-        -userMenu(user)
-        -addContact(user)
-        -deleteContact(user)
-        -sendMessage(user)
-        -undoMessage(user)
-        -searchContact(user)
-        -viewContacts(user)
-        -viewReceived(user)
-        -addToFavorites(user)
-        -removeFromFavorites(user)
-        -changePassword(user)
-        -loadData()
+        +userExists(id) bool
+        +getUser(id) User
+        +registerUser(username, password) string
+        +login(id, password) bool
+        +addContact(user, contactID) string
+        +deleteContact(user, contactID) string
+        +searchContact(user, contactID) string
+        +sendMessage(user, receiverID, text) string
+        +undoMessage(user) string
+        +addToFavorites(user, messageID) string
+        +removeFromFavorites(user) string
+        +changePassword(user, old, new) string
+        -loadUsers()
         -saveUsers()
         -saveContacts()
         -saveMessages()
@@ -117,13 +115,13 @@ classDiagram
         +removeContact(contactID)
         +addSent(m)
         +undoLastSent() Message
-        +viewSent()
+        +getSentList() vector
         +addReceived(m)
         +removeReceived(messageID)
-        +viewReceivedFrom(senderID)
+        +getReceivedFrom(senderID) vector
         +addFavorite(messageID)
         +removeOldestFavorite() Message
-        +viewFavorites()
+        +getFavoritesList() vector
     }
     class Message {
         +int messageID
