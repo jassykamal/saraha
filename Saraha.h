@@ -3,7 +3,7 @@
 
 #include <string>
 #include <vector>
-#include "User.h"
+#include "User.h" // Saraha holds Users, so it needs to know what a User is
 using namespace std;
 
 // all the users and the actions on them, with no input or output:
@@ -12,15 +12,15 @@ using namespace std;
 class Saraha
 {
 public:
-    Saraha();   // loads the data from the files
+    Saraha();   // loads the data from the .txt files
 
     bool userExists(int id) const;
-    User &getUser(int id);
+    User &getUser(int id); //it returns the real user inside the vector not a copy
 
     string registerUser(const string &username, const string &password);
     bool login(int id, const string &password);
 
-    string addContact(User &user, int contactID);
+    string addContact(User &user, int contactID); //User &use, is the logged in user, passed by ref
     string deleteContact(User &user, int contactID);
     string searchContact(const User &user, int contactID) const;
     string sendMessage(User &user, int receiverID, const string &text);
@@ -31,8 +31,8 @@ public:
 
 private:
     // IDs are 1, 2, 3, ... with no gaps, so user ID x is at index x - 1
-    vector<User> users;
-    int nextMessageID;
+    vector<User> users; //all users of the app
+    int nextMessageID; //the id the next new message will get
 
     bool usernameExists(const string &username) const;
 

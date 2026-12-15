@@ -6,6 +6,7 @@ using namespace std;
 // the console version: reads the input, calls Saraha, prints the result
 
 // only the ID of the other user is shown (anonymous)
+// Time: O(n) | Space: O(1) -> n = size of the list; prints each message once
 void printMessages(const vector<Message> &messages, bool sent)
 {
     int n = messages.size();
@@ -29,6 +30,7 @@ void printMessages(const vector<Message> &messages, bool sent)
     }
 }
 
+// Time: O(n) | Space: O(1) -> n = contacts of the chosen user; prints each one, the list is a reference (no copy)
 void viewContacts(Saraha &app, const User &user)
 {
     cout << "(Enter your own ID, " << user.getID() << ", to view your contacts)" << endl;
@@ -50,6 +52,7 @@ void viewContacts(Saraha &app, const User &user)
     }
 }
 
+// Time: O(n) | Space: O(n) -> n = received messages; binary search on the contacts, then getReceivedFrom O(n)
 void viewReceived(const User &user)
 {
     int senderID = readInt("ID of the contact (0 = all senders): ");
@@ -64,6 +67,7 @@ void viewReceived(const User &user)
     }
 }
 
+// Time and Space: each choice costs the same as the function it calls
 void userMenu(Saraha &app, User &user)
 {
     while (true)
@@ -152,9 +156,10 @@ void userMenu(Saraha &app, User &user)
     }
 }
 
+// Time: each choice costs the same as the function it calls | Space: O(n) -> n = all the data; Saraha app holds it in memory
 int main()
 {
-    Saraha app;
+    Saraha app;  //This is the whole "brain," created once. The constructor runs here and loads the 4 .txt files. app lives until the program ends.
 
     while (true)
     {
